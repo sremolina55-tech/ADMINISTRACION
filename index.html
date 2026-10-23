@@ -2079,6 +2079,7 @@ function showClDetail(id){
       <button onclick="renderClientes()" style="background:none;border:1px solid var(--border);border-radius:var(--radius-sm);padding:8px 14px;cursor:pointer;font-family:var(--sans);font-size:13px">← Volver</button>
       <strong style="font-size:16px;flex:1">${c.nombre||''}</strong>
       ${!c.xirux_sync?`<button onclick="subirClienteXiruxAdm('${c.id}')" id="xirux-cl-btn" style="padding:9px 16px;background:#5c6bc0;color:#fff;border:none;border-radius:var(--radius-sm);cursor:pointer;font-family:var(--sans);font-size:13px;font-weight:600">⬆ Subir a Xirux</button>`:''}
+      <button onclick="crearSucursalAdm('${c.id}')" style="padding:9px 16px;background:var(--bg3);color:var(--text);border:1px solid var(--border);border-radius:var(--radius-sm);cursor:pointer;font-family:var(--sans);font-size:13px;font-weight:500">🏢 Sucursal</button>
       <button onclick="showClForm('${c.id}')" style="padding:9px 16px;background:var(--rosa);color:#fff;border:none;border-radius:var(--radius-sm);cursor:pointer;font-family:var(--sans);font-size:13px;font-weight:600">✎ Editar</button>
     </div>
     <div style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:20px 24px">
@@ -2272,6 +2273,8 @@ async function subirClienteXiruxAdm(id){
   const cl=_clAdm.find(c=>c.id===id);
   if(!cl){showToastAdm('Cliente no encontrado','err');if(btn){btn.disabled=false;btn.textContent='⬆ Xirux';}return;}
   const numDoc=(cl.codigo||'').replace(/-\d+$/,'');
+  const esSucursal=/-\d+$/.test(cl.codigo||'');
+  const codTercero=esSucursal?cl.codigo:numDoc;
   if(!numDoc){showToastAdm('Cliente sin NIT/CC','err');if(btn){btn.disabled=false;btn.textContent='⬆ Xirux';}return;}
   if(!cl.direccion){showToastAdm('El cliente requiere dirección','err');if(btn){btn.disabled=false;btn.textContent='⬆ Xirux';}return;}
   if(!cl.correo_electronico){showToastAdm('El cliente requiere correo electrónico','err');if(btn){btn.disabled=false;btn.textContent='⬆ Xirux';}return;}
@@ -2284,7 +2287,7 @@ async function subirClienteXiruxAdm(id){
   const partes=(cl.nombre||'').trim().split(/\s+/);
   const n=partes.length;
   const body={
-    CodTercero:numDoc,FechaIngreso:getHoyColombia(),NumDoc:numDoc,TipoDoc:tipoDoc,
+    CodTercero:codTercero,FechaIngreso:getHoyColombia(),NumDoc:numDoc,TipoDoc:tipoDoc,
     Nombre:cl.nombre,RazonSocial:cl.nombre,SectorDane:'1',
     Direccion:cl.direccion,Ciudad:ciudadCode,Barrio:'000001',
     Correo:cl.correo_electronico,ClaseA:String(cl.clasificacion_a),ViaDespacho:'0001',
@@ -2703,6 +2706,82 @@ async function exClAdmin(){
   const ids=cls.map(c=>c.id);
   await sbPatch('crm_clientes','id=in.('+ids.join(',')+')',{xirux_sync:true});
   showToastAdm(cls.length+' clientes exportados y marcados como ERP ✓');
+}
+
+// ================================================
+// MÓDULO SUCURSALES
+// ================================================
+async function crearSucursalAdm(parentId){
+  const parent=_clAdm.find(c=>c.id===parentId);
+  if(!parent)return;
+  const baseNit=(parent.codigo||'').replace(/-\d+$/,'');
+  const sucExist=_clAdm.filter(c=>/-\d+$/.test(c.codigo||'')&&(c.codigo||'').replace(/-\d+$/,'')=== baseNit);
+  const nextN=sucExist.length+1;
+  const newCodigo=baseNit+'-'+nextN;
+  const newNombre=parent.nombre+' — Suc. '+nextN;
+  document.getElementById('cl-list-view').style.display='none';
+  const fv=document.getElementById('cl-form-view');fv.style.display='';
+  const INP='width:100%;padding:9px 12px;border:1.5px solid var(--border);border-radius:var(--radius-sm);font-family:var(--sans);font-size:13px';
+  const LBL='font-size:11px;color:var(--text2);margin-bottom:4px;font-weight:600';
+  const ciudadesOpts=Object.keys(DIVIPOLA_ADM).map(ci=>`<option value="${ci}">`).join('');
+  fv.innerHTML=`<div style="max-width:640px">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px">
+      <button onclick="showClDetail('${parentId}')" style="background:none;border:1px solid var(--border);border-radius:var(--radius-sm);padding:8px 14px;cursor:pointer;font-family:var(--sans);font-size:13px">← Volver</button>
+      <strong style="font-size:16px">Nueva sucursal — ${parent.nombre}</strong>
+    </div>
+    <div style="background:#fffbea;border:1px solid #f0d060;border-radius:8px;padding:10px 14px;font-size:12px;color:#7a6000;margin-bottom:16px">
+      Se creará un nuevo cliente con NIT <strong>${newCodigo}</strong>, heredando clasificación fiscal del principal.
+    </div>
+    <div style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:24px;display:flex;flex-direction:column;gap:14px">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+        <div><div style="${LBL}">NIT SUCURSAL (auto)</div>
+          <input value="${newCodigo}" disabled style="${INP};background:var(--bg3);color:var(--text3)"></div>
+        <div><div style="${LBL}">NOMBRE SUCURSAL *</div>
+          <input id="suc-nombre" value="${newNombre}" style="${INP}"></div>
+      </div>
+      <div><div style="${LBL}">DIRECCIÓN SUCURSAL *</div>
+        <input id="suc-dir" value="" placeholder="Dirección de la sucursal" style="${INP}"></div>
+      <div><div style="${LBL}">CIUDAD</div>
+        <input id="suc-ciudad" value="${parent.ciudad||''}" list="suc-ciudades" style="${INP}">
+        <datalist id="suc-ciudades">${ciudadesOpts}</datalist></div>
+      <div style="display:flex;gap:10px;margin-top:6px">
+        <button onclick="showClDetail('${parentId}')" style="padding:11px 16px;border:1.5px solid var(--border);background:none;border-radius:var(--radius-sm);cursor:pointer;font-family:var(--sans);font-size:13px">Cancelar</button>
+        <button onclick="saveSucursalAdm('${parentId}','${newCodigo}')" style="flex:1;padding:11px;background:var(--rosa);color:#fff;border:none;border-radius:var(--radius-sm);cursor:pointer;font-family:var(--sans);font-size:13px;font-weight:600">Crear sucursal</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+async function saveSucursalAdm(parentId,newCodigo){
+  const parent=_clAdm.find(c=>c.id===parentId);
+  if(!parent)return;
+  const nombre=document.getElementById('suc-nombre').value.trim();
+  const dir=document.getElementById('suc-dir').value.trim();
+  const ciudad=document.getElementById('suc-ciudad').value.trim();
+  if(!nombre||!dir){showToastAdm('Completa nombre y dirección de la sucursal','err');return;}
+  const payload={
+    nombre,codigo:newCodigo,tipo_documento:parent.tipo_documento,
+    telefono:parent.telefono||null,celular:parent.celular||null,
+    correo_electronico:parent.correo_electronico||null,
+    direccion:dir,ciudad:ciudad||parent.ciudad,
+    clasificacion_a:parent.clasificacion_a,
+    xirux_condpago:parent.xirux_condpago||null,
+    xirux_agente_iva:parent.xirux_agente_iva||null,
+    xirux_agente_ica:parent.xirux_agente_ica||null,
+    xirux_actividad_ica:parent.xirux_actividad_ica||null,
+    xirux_autoretenedor:parent.xirux_autoretenedor||'N',
+    xirux_sujeto_retfte:parent.xirux_sujeto_retfte||'S',
+    xirux_sujeto_cree:parent.xirux_sujeto_cree||'N',
+    vendedor_id:parent.vendedor_id||null,
+    xirux_sync:false,
+    fecha_ingreso:new Date().toISOString().split('T')[0]
+  };
+  try{
+    const r=await sbPost('crm_clientes',payload);
+    if(r&&r.error)throw new Error(r.error);
+    showToastAdm('Sucursal creada ✓ — NIT: '+newCodigo);
+    await renderClientes();
+  }catch(e){showToastAdm('Error: '+e.message,'err');}
 }
 </script>
 </body>
