@@ -1748,7 +1748,7 @@ async function exportarExcel() {
     }
     var [clsR,repsR]=await Promise.all([
       fetch(SUPABASE_URL+'/rest/v1/clientes?select=id,nombre&limit=3000',{headers:H2}),
-      fetch(SUPABASE_URL+'/rest/v1/repartidores?select=id,nombre&limit=200',{headers:H2})
+      fetch(SUPABASE_URL+'/rest/v1/repartidores?select=id,nombre&limit=10000',{headers:H2})
     ]);
     var cMap={};(clsR.ok?await clsR.json():[]).forEach(c=>{cMap[c.id]=c.nombre;});
     var rMap={};(repsR.ok?await repsR.json():[]).forEach(r=>{rMap[r.id]=r.nombre;});
